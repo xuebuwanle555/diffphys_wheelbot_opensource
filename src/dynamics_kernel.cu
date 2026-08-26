@@ -1,6 +1,7 @@
 #include <torch/extension.h>
 #include <cuda.h>
 #include <cuda_runtime.h>
+#include <c10/cuda/CUDAException.h>
 #include <vector>
 #include <cmath> 
 
@@ -151,6 +152,7 @@ std::vector<torch::Tensor> run_forward_cuda(
             theta_next.packed_accessor<scalar_t,2,torch::RestrictPtrTraits,size_t>(),
             omega_next.packed_accessor<scalar_t,2,torch::RestrictPtrTraits,size_t>(),
             ctl_dt);
+        C10_CUDA_KERNEL_LAUNCH_CHECK();
     }));
 
     return {p_next, v_next, theta_next, omega_next};
@@ -188,6 +190,7 @@ std::vector<torch::Tensor> run_backward_cuda(
             d_theta_next.packed_accessor<scalar_t,2,torch::RestrictPtrTraits,size_t>(),
             grad_decay, 
             ctl_dt);
+        C10_CUDA_KERNEL_LAUNCH_CHECK();
     }));
 
     return {d_p, d_v, d_theta, d_omega};
@@ -198,13 +201,14 @@ torch::Tensor update_state_vec_cuda(torch::Tensor theta) {
     const int threads = 256;
     const int blocks = (batch_size + threads - 1) / threads;
     
-    auto R_new = torch::zeros({batch_size, 3, 3}, theta.options());
+    auto R_new = torch::empty({batch_size, 3, 3}, theta.options());
 
     AT_DISPATCH_FLOATING_TYPES(theta.scalar_type(), "update_state_vec_cuda", ([&] {
         update_state_vec_cuda_kernel<scalar_t><<<blocks, threads>>>(
             R_new.packed_accessor<scalar_t,3,torch::RestrictPtrTraits,size_t>(),
             theta.packed_accessor<scalar_t,2,torch::RestrictPtrTraits,size_t>()
         );
+        C10_CUDA_KERNEL_LAUNCH_CHECK();
     }));
 
     return R_new;

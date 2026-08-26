@@ -23,7 +23,7 @@ def parse_args():
     
 
     parser.add_argument('--lr', type=float, default=1e-4)
-    parser.add_argument('--grad_decay', type=float, default=1.2) 
+    parser.add_argument('--grad_decay', type=float, default=0.8) 
     parser.add_argument('--fov_x_half_tan', type=float, default=0.82) 
     parser.add_argument('--timesteps', type=int, default=120) 
     
@@ -156,11 +156,18 @@ def main():
         for t in range(args.timesteps):
             ctl_dt = max(0.01, normalvariate(1/15.0, 0.005))
 
-            depth, _ = env.render(ctl_dt)
-            depth_input = F.max_pool2d(depth, 2, 2)
+            # depth, _ = env.render(ctl_dt)
+            # # depth_input = F.max_pool2d(depth, 2, 2)
+            # depth_input = -F.max_pool2d(-depth, 2, 2)
+            # noise = torch.randn_like(depth_input) * 0.02
+            # depth_input = 3.0 / depth_input.clamp(min=0.2,max=10.0) - 0.6 + noise
 
-            noise = torch.randn_like(depth_input) * 0.02
-            depth_input = 3.0 / depth_input.clamp(min=0.2,max=10.0) - 0.6 + noise
+            depth, _ = env.render(ctl_dt)
+            depth_inv = 3.0 / depth.clamp(min=0.2, max=10.0) - 0.6
+            noise = torch.randn_like(depth_inv) * 0.02
+            depth_noisy = depth_inv + noise
+            depth_input = F.max_pool2d(depth_noisy, 2, 2)
+
 
             
             vec_global = env.p_target - env.p
@@ -232,18 +239,18 @@ def main():
         raw_heading_loss = 1.0 - F.cosine_similarity(cur_dir_all, dir_to_target_all, dim=-1)
         loss_heading = (raw_heading_loss * mask_heading).sum() / (mask_heading.sum() + 1e-5)
 
-        # ---------------------------------------------------------------------
+	# ---------------------------------------------------------------------
         # 3. Velocity Vector Loss 
         # ---------------------------------------------------------------------
-        # smooth_target_speed = torch.clamp((dist_to_target_vec - arrival_tolerance), 0.0, 1.5)
-        # v_target_vector = dir_to_target_all * smooth_target_speed
-        # v_real_vector = v_stack * cur_dir_all
-        # loss_velocity_combined = F.mse_loss(v_real_vector, v_target_vector)
-
-        target_speed_scalar = torch.clamp((dist_to_target_vec - arrival_tolerance) * 2.0, 0.0, 4.0)
+        target_speed_scalar = torch.clamp((dist_to_target_vec - arrival_tolerance) * 2.0, 0.0, 4.0).detach()
+        
         current_speed_scalar = v_stack
-        loss_velocity_scalar = F.smooth_l1_loss(current_speed_scalar, target_speed_scalar)
-
+        
+        mean_target_speed = target_speed_scalar.mean(dim=0)  # [B, 1]
+        mean_current_speed = current_speed_scalar.mean(dim=0) # [B, 1]
+        
+        loss_velocity_scalar = F.smooth_l1_loss(mean_current_speed, mean_target_speed)
+        
         # ---------------------------------------------------------------------
         # 4. avoid loss 
         # ---------------------------------------------------------------------

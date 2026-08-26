@@ -31,6 +31,17 @@ void find_nearest_pt_cuda(
     float drone_radius,
     int n_drones_per_group);
 
+void find_nearest_pt_backward_cuda(
+    torch::Tensor d_pos,
+    torch::Tensor d_nearest_pt,
+    torch::Tensor balls,
+    torch::Tensor cylinders,
+    torch::Tensor cylinders_h,
+    torch::Tensor voxels,
+    torch::Tensor pos,
+    float drone_radius,
+    int n_drones_per_group);
+
 
 torch::Tensor update_state_vec_cuda(
     torch::Tensor theta);
@@ -61,6 +72,7 @@ PYBIND11_MODULE(TORCH_EXTENSION_NAME, m) {
   m.def("render", &render_cuda, "render (CUDA)");
   m.def("rerender_backward", &rerender_backward_cuda, "rerender_backward_cuda (CUDA)");
   m.def("find_nearest_pt", &find_nearest_pt_cuda, "find_nearest_pt (CUDA)");
+  m.def("find_nearest_pt_backward", &find_nearest_pt_backward_cuda, "find_nearest_pt_backward (CUDA)");
 
 
   m.def("update_state_vec", &update_state_vec_cuda, "Update Rotation Matrix from Yaw (CUDA)");

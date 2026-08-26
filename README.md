@@ -2,7 +2,7 @@
 
 This repository contains the core training code, differentiable physics environment, and deployment scripts for our proposed **Diff-Wheelbot** model.
 
-## 🚀 Prerequisites
+## Prerequisites
 Before running the simulation, you **must** have the following components installed and configured:
 
 1. **[YOPO-Sim (Unity Simulator)](https://github.com/tju-aerial-robotics/yopo-sim)**: The core visual simulation environment.

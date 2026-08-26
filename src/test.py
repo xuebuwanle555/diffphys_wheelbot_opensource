@@ -69,7 +69,7 @@ grad_theta_py = theta.grad.clone()
 
 
 
-grad_decay = 1.0 # 
+grad_decay = 0.0 # 必须为 0（无衰减）才能与上方无衰减的 PyTorch 参考实现对比
 d_p_cuda, d_v_cuda, d_theta_cuda, d_omega_cuda = quadsim_cuda.run_backward(
     v, theta, d_p_next, d_v_next, d_theta_next, grad_decay, ctl_dt
 )
